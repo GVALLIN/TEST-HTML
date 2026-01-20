@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PTV OptiFlow - Analyse JSON</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .header { text-align: center; color: white; margin-bottom: 40px; }
+        .header h1 { font-size: 2.5em; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .header p { font-size: 1.1em; opacity: 0.9; }
+        .upload-section { background: white; border-radius: 16px; padding: 40px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); margin-bottom: 30px; }
+        .file-uploads { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 30px; }
+        .upload-box { border: 3px dashed #667eea; border-radius: 12px; padding: 30px; text-align: center; transition: all 0.3s ease; background: #f8f9ff; }
+        .upload-box:hover { border-color: #764ba2; background: #f0f2ff; transform: translateY(-2px); }
+        .upload-box.loaded { border-color: #10b981; background: #ecfdf5; }
+        .upload-box h3 { color: #667eea; margin-bottom: 15px; font-size: 1.3em; }
+        .upload-box.loaded h3 { color: #10b981; }
+        .file-input-wrapper { position: relative; overflow: hidden; display: inline-block; margin-top: 15px; }
+        .file-input-wrapper input[type=file] { position: absolute; left: -9999px; }
+        .file-input-wrapper label { display: inline-block; padding: 12px 30px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: 8px; cursor: pointer; font-weight: 600; transition: transform 0.2s ease; }
+        .file-input-wrapper label:hover { transform: scale(1.05); }
+        .file-info { margin-top: 15px; padding: 10px; background: white; border-radius: 6px; font-size: 0.9em; color: #666; }
+        .status-section { background: white; border-radius: 16px; padding: 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); margin-bottom: 30px; }
+        .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; }
+        .status-card { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px; border-radius: 12px; text-align: center; }
+        .status-card h4 { font-size: 0.9em; opacity: 0.9; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 1px; }
+        .status-card .value { font-size: 2em; font-weight: bold; }
+        .analyze-button { width: 100%; padding: 18px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 12px; font-size: 1.2em; font-weight: 600; cursor: pointer; transition: transform 0.2s ease; margin-top: 20px; }
+        .analyze-button:hover:not(:disabled) { transform: scale(1.02); }
+        .analyze-button:disabled { background: #ccc; cursor: not-allowed; }
+        .icon { font-size: 3em; margin-bottom: 15px; }
+        .nav-tabs { display: flex; gap: 10px; margin-bottom: 30px; border-bottom: 3px solid #e5e7eb; }
+        .nav-tab { padding: 15px 30px; background: transparent; border: none; border-bottom: 3px solid transparent; color: #6b7280; font-size: 1.1em; font-weight: 600; cursor: pointer; transition: all 0.3s ease; margin-bottom: -3px; }
+        .nav-tab:hover { color: #667eea; }
+        .nav-tab.active { color: #667eea; border-bottom-color: #667eea; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .resources-section { background: white; border-radius: 16px; padding: 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); margin-bottom: 30px; }
+        .resource-block { margin-bottom: 40px; border: 2px solid #e5e7eb; border-radius: 12px; padding: 20px; background: #f9fafb; }
+        .resource-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px solid #667eea; }
+        .resource-title { font-size: 1.3em; font-weight: bold; color: #667eea; }
+        .resource-stats { display: flex; gap: 20px; font-size: 0.9em; color: #666; }
+        .timeline-container { position: relative; background: white; border-radius: 8px; padding: 30px 20px; overflow-x: auto; }
+        .timeline { position: relative; min-height: 150px; min-width: 1000px; }
+        .timeline-axis { position: relative; height: 60px; border-bottom: 3px solid #667eea; margin-bottom: 30px; }
+        .timeline-label { position: absolute; font-size: 0.85em; color: #374151; font-weight: 600; transform: translateX(-50%); top: 0; }
+        .timeline-tick { position: absolute; width: 2px; height: 15px; background: #667eea; bottom: -3px; transform: translateX(-1px); }
+        .vehicle-row { position: relative; height: 80px; margin-bottom: 20px; background: #f9fafb; border-radius: 8px; padding: 10px 0; }
+        .vehicle-label { position: absolute; left: -180px; width: 170px; top: 50%; transform: translateY(-50%); font-weight: 700; color: #1f2937; font-size: 1em; text-align: right; padding-right: 15px; background: white; padding: 10px 15px 10px 5px; border-radius: 8px; border: 2px solid #e5e7eb; }
+        .route-bar { position: absolute; height: 60px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 0.9em; cursor: pointer; transition: transform 0.2s ease, box-shadow 0.2s ease; box-shadow: 0 4px 12px rgba(0,0,0,0.15); border: 3px solid rgba(255,255,255,0.3); top: 10px; }
+        .route-bar:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 8px 20px rgba(0,0,0,0.25); z-index: 10; }
+        .route-bar-content { text-align: center; padding: 0 15px; line-height: 1.4; }
+        .route-time { font-size: 1.1em; font-weight: 700; display: block; margin-bottom: 3px; }
+        .route-duration { font-size: 0.85em; opacity: 0.9; display: block; }
+        .no-resources { text-align: center; padding: 40px; color: #666; font-size: 1.1em; }
+        .stores-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; margin-top: 20px; }
+        .store-card { background: white; border-radius: 12px; padding: 20px; border: 2px solid #e5e7eb; transition: all 0.3s ease; cursor: pointer; }
+        .store-card:hover { border-color: #667eea; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15); transform: translateY(-2px); }
+        .store-card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 12px; border-bottom: 2px solid #f3f4f6; }
+        .store-name { font-weight: 700; color: #1f2937; font-size: 1.1em; }
+        .store-visits-badge { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 6px 12px; border-radius: 20px; font-weight: 700; font-size: 1.2em; }
+        .store-location { color: #6b7280; font-size: 0.9em; margin-bottom: 12px; }
+        .store-vehicles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+        .vehicle-tag { background: #f3f4f6; padding: 4px 10px; border-radius: 6px; font-size: 0.85em; color: #374151; font-weight: 600; }
+        .filter-section { background: white; padding: 20px; border-radius: 12px; margin-bottom: 25px; border: 2px solid #e5e7eb; }
+        .hourly-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px; margin-top: 20px; }
+        .hour-card { background: white; border-radius: 10px; padding: 20px; border: 2px solid #e5e7eb; text-align: center; transition: all 0.3s ease; }
+        .hour-card:hover { border-color: #667eea; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15); transform: scale(1.05); }
+        .hour-card.has-visits { border-color: #10b981; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); }
+        .hour-label { font-size: 1.3em; font-weight: 700; color: #374151; margin-bottom: 10px; }
+        .hour-visits { font-size: 2.5em; font-weight: bold; color: #667eea; }
+        .hour-card.has-visits .hour-visits { color: #10b981; }
+        .hour-vehicles { margin-top: 12px; font-size: 0.85em; color: #6b7280; }
+        .visit-detail { background: #f9fafb; padding: 12px; border-radius: 8px; margin-top: 8px; text-align: left; border-left: 4px solid #667eea; }
+        .visit-time { font-weight: 600; color: #374151; display: block; margin-bottom: 4px; }
+        .visit-vehicle { font-size: 0.9em; color: #6b7280; }
+        .overlap-warning { background: #fef2f2; border: 2px solid #ef4444; border-radius: 8px; padding: 15px; margin: 15px 0; color: #991b1b; font-weight: 600; }
+        .overlap-details { margin-top: 10px; font-size: 0.9em; background: white; padding: 10px; border-radius: 6px; border-left: 4px solid #ef4444; }
+        .store-detail-summary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 25px; border-radius: 12px; margin-bottom: 25px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; }
+        .empty-state { text-align: center; padding: 60px 20px; color: #9ca3af; font-size: 1.1em; }
+        .empty-state-icon { font-size: 4em; margin-bottom: 15px; }
+        .summary-item { text-align: center; }
+        .summary-item h4 { font-size: 0.9em; opacity: 0.9; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+        .summary-item .value { font-size: 2.5em; font-weight: bold; }
+        .depot-config { background: #fef3c7; border: 2px solid #f59e0b; border-radius: 8px; padding: 12px 20px; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .depot-config-label { font-weight: 600; color: #92400e; }
+        .depot-config-codes { background: white; padding: 4px 12px; border-radius: 6px; font-family: monospace; font-weight: 700; color: #667eea; }
+        .depot-config-empty { color: #92400e; font-style: italic; }
+        @media (max-width: 768px) { .file-uploads { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚛 PTV OptiFlow - Analyse JSON</h1>
+            <p>Chargez vos fichiers d'entrée et de résultat pour analyser vos tournées</p>
+        </div>
+
+        <div class="upload-section">
+            <div class="depot-config" id="depotConfigDisplay">
+                <span class="depot-config-label">🏭 Codes entrepôts :</span>
+                <span class="depot-config-empty">Chargez le fichier d'entrée pour détecter les dépôts...</span>
+            </div>
+            <div class="file-uploads">
+                <div class="upload-box" id="inputBox">
+                    <div class="icon">📋</div>
+                    <h3>Fichier d'entrée</h3>
+                    <p>JSON contenant orders, locations, véhicules, depots</p>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="inputFile" accept=".json" />
+                        <label for="inputFile">Charger le fichier</label>
+                    </div>
+                    <div class="file-info" id="inputInfo"></div>
+                </div>
+                <div class="upload-box" id="resultBox">
+                    <div class="icon">📊</div>
+                    <h3>Fichier de résultat</h3>
+                    <p>JSON du plan de tournées optimisées</p>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="resultFile" accept=".json" />
+                        <label for="resultFile">Charger le fichier</label>
+                    </div>
+                    <div class="file-info" id="resultInfo"></div>
+                </div>
+            </div>
+            <button class="analyze-button" id="analyzeBtn" disabled>📈 Analyser les données</button>
+        </div>
+
+        <div class="status-section" id="statusSection" style="display: none;">
+            <h2 style="margin-bottom: 20px; color: #667eea;">Aperçu des données</h2>
+            <div class="status-grid" id="statusGrid"></div>
+        </div>
+
+        <div class="resources-section" id="resultsSection" style="display: none;">
+            <div class="nav-tabs">
+                <button class="nav-tab active" onclick="switchTab('resources')">📊 Ressources partagées</button>
+                <button class="nav-tab" onclick="switchTab('stores')">🏪 Visites par magasin</button>
+                <button class="nav-tab" onclick="switchTab('storeDetails')">📅 Détail horaire</button>
+                <button class="nav-tab" onclick="switchTab('routes')">🚛 Routes & Tours</button>
+            </div>
+            <div id="resourcesTab" class="tab-content active">
+                <h2 style="margin-bottom: 25px; color: #667eea;">📊 Utilisation des ressources partagées</h2>
+                <div id="resourcesContent"></div>
+            </div>
+            <div id="storesTab" class="tab-content">
+                <h2 style="margin-bottom: 25px; color: #667eea;">🏪 Visites par magasin</h2>
+                <div id="storesContent"></div>
+            </div>
+            <div id="storeDetailsTab" class="tab-content">
+                <h2 style="margin-bottom: 25px; color: #667eea;">📅 Détail des visites par magasin et par heure</h2>
+                <div class="filter-section">
+                    <label for="storeFilterSelect" style="font-weight: 600; color: #374151; margin-right: 10px;">Sélectionner un magasin:</label>
+                    <select id="storeFilterSelect" style="padding: 12px 20px; border-radius: 8px; border: 2px solid #667eea; font-size: 1.1em; min-width: 300px;">
+                        <option value="">-- Choisir un magasin --</option>
+                    </select>
+                </div>
+                <div id="storeDetailsContent" style="margin-top: 30px;">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🏪</div>
+                        <div>Sélectionnez un magasin pour voir le détail des visites par heure</div>
+                    </div>
+                </div>
+            </div>
+            <div id="routesTab" class="tab-content">
+                <h2 style="margin-bottom: 25px; color: #667eea;">🚛 Détail des routes et tours</h2>
+                <div class="filter-section" style="display: flex; flex-wrap: wrap; gap: 15px; align-items: center;">
+                    <div>
+                        <label for="depotFilterSelect" style="font-weight: 600; color: #374151; margin-right: 8px;">🏭 Entrepôt:</label>
+                        <select id="depotFilterSelect" style="padding: 10px 15px; border-radius: 8px; border: 2px solid #667eea; font-size: 1em;">
+                            <option value="">Tous</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="tempFilterSelect" style="font-weight: 600; color: #374151; margin-right: 8px;">📦 Catégorie:</label>
+                        <select id="tempFilterSelect" style="padding: 10px 15px; border-radius: 8px; border: 2px solid #667eea; font-size: 1em;">
+                            <option value="">Toutes</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="routeFilterSelect" style="font-weight: 600; color: #374151; margin-right: 8px;">🚛 Véhicule:</label>
+                        <select id="routeFilterSelect" style="padding: 10px 15px; border-radius: 8px; border: 2px solid #667eea; font-size: 1em; min-width: 350px;">
+                            <option value="">-- Choisir un véhicule --</option>
+                        </select>
+                    </div>
+                    <div id="filteredCount" style="margin-left: auto; font-weight: 600; color: #667eea;"></div>
+                </div>
+                <div id="routesContent" style="margin-top: 30px;">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">🚛</div>
+                        <div>Sélectionnez un véhicule pour voir le détail de sa route</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let depotLocationIds = [];
+        function isDepot(locationId) { if (!locationId || depotLocationIds.length === 0) return false; return depotLocationIds.some(code => locationId === code || locationId.startsWith(code + '_')); }
+        function isDepotStart(locationId) { if (!locationId || depotLocationIds.length === 0) return false; return depotLocationIds.some(code => locationId === code + '_start'); }
+        function updateDepotDisplay() { const container = document.getElementById('depotConfigDisplay'); if (depotLocationIds.length === 0) { container.innerHTML = `<span class="depot-config-label">🏭 Codes entrepôts :</span><span class="depot-config-empty">Aucun dépôt détecté</span>`; } else { container.innerHTML = `<span class="depot-config-label">🏭 Codes entrepôts (${depotLocationIds.length}) :</span>${depotLocationIds.map(code => `<span class="depot-config-codes">${code}</span>`).join('')}`; } }
+
+        let inputData = null, resultData = null, storeVisitsData = null;
+        const inputFile = document.getElementById('inputFile');
+        const resultFile = document.getElementById('resultFile');
+        const inputBox = document.getElementById('inputBox');
+        const resultBox = document.getElementById('resultBox');
+        const inputInfo = document.getElementById('inputInfo');
+        const resultInfo = document.getElementById('resultInfo');
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const statusSection = document.getElementById('statusSection');
+        const statusGrid = document.getElementById('statusGrid');
+        const resultsSection = document.getElementById('resultsSection');
+        const resourcesContent = document.getElementById('resourcesContent');
+        const storesContent = document.getElementById('storesContent');
+        const storeDetailsContent = document.getElementById('storeDetailsContent');
+        const storeFilterSelect = document.getElementById('storeFilterSelect');
+        const routeFilterSelect = document.getElementById('routeFilterSelect');
+        const routesContent = document.getElementById('routesContent');
+        const depotFilterSelect = document.getElementById('depotFilterSelect');
+        const tempFilterSelect = document.getElementById('tempFilterSelect');
+
+        inputFile.addEventListener('change', (e) => loadFile(e, 'input'));
+        resultFile.addEventListener('change', (e) => loadFile(e, 'result'));
+
+        function loadFile(event, type) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (type === 'input') {
+                        inputData = data;
+                        depotLocationIds = [];
+                        if (data.depots && Array.isArray(data.depots)) { 
+                            const uniqueDepots = new Set();
+                            data.depots.forEach(depot => { 
+                                if (depot.locationId) {
+                                    const baseCode = depot.locationId.replace(/_.*$/, '');
+                                    uniqueDepots.add(baseCode);
+                                }
+                            });
+                            depotLocationIds = Array.from(uniqueDepots);
+                        }
+                        updateDepotDisplay();
+                        inputBox.classList.add('loaded');
+                        inputInfo.innerHTML = `✅ <strong>${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)`;
+                        inputInfo.style.display = 'block';
+                    } else {
+                        resultData = data;
+                        resultBox.classList.add('loaded');
+                        resultInfo.innerHTML = `✅ <strong>${file.name}</strong> (${(file.size / 1024).toFixed(1)} KB)`;
+                        resultInfo.style.display = 'block';
+                    }
+                    checkBothLoaded();
+                } catch (error) { alert(`Erreur: ${error.message}`); }
+            };
+            reader.readAsText(file);
+        }
+
+        function checkBothLoaded() { if (inputData && resultData) { analyzeBtn.disabled = false; showDataOverview(); } }
+
+        function getOrderPallets(order) { let pallets = 0; if (order.properties && order.properties.loads) { order.properties.loads.forEach(load => { if (load.dimension === 'capacity' && load.value !== undefined) pallets += load.value; }); } return pallets; }
+
+        function calculateTotalPallets() {
+            let deliveryPallets = 0, pickupPallets = 0;
+            if (!inputData.orders) return { deliveryPallets: 0, pickupPallets: 0 };
+            if (inputData.orders.deliveries) inputData.orders.deliveries.forEach(order => { deliveryPallets += getOrderPallets(order); });
+            if (inputData.orders.pickups) inputData.orders.pickups.forEach(order => { pickupPallets += getOrderPallets(order); });
+            if (inputData.orders.pickupDeliveries) inputData.orders.pickupDeliveries.forEach(order => { deliveryPallets += getOrderPallets(order); });
+            return { deliveryPallets, pickupPallets };
+        }
+
+        function calculateTours() {
+            if (!resultData || !resultData.routes) return { totalTours: 0 };
+            let toursWithDeliveries = 0;
+            const ordersMap = new Map();
+            if (inputData && inputData.orders) {
+                if (inputData.orders.deliveries) inputData.orders.deliveries.forEach(order => { ordersMap.set(order.id, getOrderPallets(order)); });
+                if (inputData.orders.pickups) inputData.orders.pickups.forEach(order => { ordersMap.set(order.id, getOrderPallets(order)); });
+                if (inputData.orders.pickupDeliveries) inputData.orders.pickupDeliveries.forEach(order => { ordersMap.set(order.id, getOrderPallets(order)); });
+            }
+            resultData.routes.forEach(route => {
+                if (!route.stops) return;
+                let isInTour = false, currentTourHasDeliveries = false, previousWasDepot = false;
+                route.stops.forEach((stop, stopIndex) => {
+                    const locationId = stop.locationId || '';
+                    if (isDepotStart(locationId)) return;
+                    let deliveriesAfterThisStop = 0;
+                    for (let i = stopIndex + 1; i < route.stops.length; i++) { const fs = route.stops[i]; if (fs.appointments) fs.appointments.forEach(a => { if (a.tasks) a.tasks.forEach(t => { if (t.type === 'DELIVERY') deliveriesAfterThisStop++; }); }); }
+                    const currentIsDepot = isDepot(locationId);
+                    if (currentIsDepot && deliveriesAfterThisStop > 0) { if (!previousWasDepot) { if (isInTour && currentTourHasDeliveries) toursWithDeliveries++; isInTour = true; currentTourHasDeliveries = false; } }
+                    else if (!isInTour && deliveriesAfterThisStop > 0 && !currentIsDepot) { isInTour = true; currentTourHasDeliveries = false; }
+                    if (isInTour && stop.appointments) stop.appointments.forEach(a => { if (a.tasks) a.tasks.forEach(t => { if (t.type === 'DELIVERY') currentTourHasDeliveries = true; }); });
+                    if (isInTour && deliveriesAfterThisStop === 0) { if (currentTourHasDeliveries) toursWithDeliveries++; isInTour = false; currentTourHasDeliveries = false; }
+                    previousWasDepot = currentIsDepot;
+                });
+            });
+            return { totalTours: toursWithDeliveries };
+        }
+
+        function showDataOverview() {
+            const palletData = calculateTotalPallets();
+            const tourData = calculateTours();
+            const avgPalletsPerTour = tourData.totalTours > 0 ? Math.round((palletData.deliveryPallets / tourData.totalTours) * 10) / 10 : 0;
+            let filteredLocationsCount = 0;
+            if (inputData.orders) {
+                const storeIds = new Set();
+                if (inputData.orders.deliveries) inputData.orders.deliveries.forEach(order => { const locId = order.delivery?.locationId; if (locId && !isDepot(locId)) storeIds.add(locId); });
+                if (inputData.orders.pickups) inputData.orders.pickups.forEach(order => { const locId = order.pickup?.locationId; if (locId && !isDepot(locId)) storeIds.add(locId); });
+                if (inputData.orders.pickupDeliveries) inputData.orders.pickupDeliveries.forEach(order => { const locId = order.delivery?.locationId; if (locId && !isDepot(locId)) storeIds.add(locId); });
+                filteredLocationsCount = storeIds.size;
+            }
+            
+            // Calcul distance et temps par type de véhicule
+            const vehiclesMap = new Map();
+            if (inputData.vehicles) inputData.vehicles.forEach(v => vehiclesMap.set(v.id, v));
+            
+            let totalDistance = 0, charteredDistance = 0, charteredDuration = 0, charteredCount = 0;
+            let namedDistance = 0, namedDuration = 0, namedCount = 0;
+            
+            if (resultData.routes) {
+                resultData.routes.forEach(route => {
+                    const routeDistance = route.metrics?.distance || 0;
+                    const routeDuration = route.metrics?.travelTime || route.metrics?.duration || 0;
+                    totalDistance += routeDistance;
+                    
+                    const vehicle = vehiclesMap.get(route.vehicleId);
+                    const isChartered = vehicle?.categories?.includes('external') || vehicle?.chartered === true;
+                    
+                    if (isChartered) {
+                        charteredDistance += routeDistance;
+                        charteredDuration += routeDuration;
+                        charteredCount++;
+                    } else {
+                        namedDistance += routeDistance;
+                        namedDuration += routeDuration;
+                        namedCount++;
+                    }
+                });
+            }
+            
+            const formatDistance = (m) => m >= 1000 ? (m / 1000).toFixed(0) + ' km' : m.toFixed(0) + ' m';
+            const formatDuration = (s) => { const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); return h > 0 ? h + 'h' + (m > 0 ? m.toString().padStart(2, '0') : '') : m + 'min'; };
+            
+            const avgCharteredDist = charteredCount > 0 ? charteredDistance / charteredCount : 0;
+            const avgCharteredDur = charteredCount > 0 ? charteredDuration / charteredCount : 0;
+            const avgNamedDist = namedCount > 0 ? namedDistance / namedCount : 0;
+            const avgNamedDur = namedCount > 0 ? namedDuration / namedCount : 0;
+            
+            const stats = [
+                { label: 'Orders', value: (inputData.orders?.pickups?.length || 0) + (inputData.orders?.deliveries?.length || 0) + (inputData.orders?.pickupDeliveries?.length || 0) },
+                { label: 'Palettes (Deliveries)', value: palletData.deliveryPallets },
+                { label: 'Palettes (Pickups)', value: palletData.pickupPallets },
+                { label: 'Locations (magasins)', value: filteredLocationsCount },
+                { label: 'Routes', value: resultData.routes?.length || 0 },
+                { label: 'Tours', value: tourData.totalTours },
+                { label: 'Pal. Livr. / Tour (moy)', value: avgPalletsPerTour },
+                { label: 'Resources', value: inputData.resources?.length || 0 },
+                { label: 'Distance totale', value: formatDistance(totalDistance) },
+                { label: 'Affrétés (' + charteredCount + ')', value: charteredCount > 0 ? formatDistance(avgCharteredDist) + ' / ' + formatDuration(avgCharteredDur) : '-' },
+                { label: 'Nommés (' + namedCount + ')', value: namedCount > 0 ? formatDistance(avgNamedDist) + ' / ' + formatDuration(avgNamedDur) : '-' }
+            ];
+            statusGrid.innerHTML = stats.map(stat => `<div class="status-card"><h4>${stat.label}</h4><div class="value">${stat.value}</div></div>`).join('');
+            statusSection.style.display = 'block';
+        }
+
+        analyzeBtn.addEventListener('click', () => { analyzeResources(); analyzeStoreVisits(); analyzeRoutes(); resultsSection.style.display = 'block'; });
+
+        function switchTab(tabName) { document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active')); document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active')); event.target.classList.add('active'); document.getElementById(tabName + 'Tab').classList.add('active'); }
+
+        function analyzeResources() {
+            if (!resultData || !resultData.routes) { resourcesContent.innerHTML = '<div class="no-resources">🔍 Aucune donnée</div>'; return; }
+            const resourceMap = new Map();
+            resultData.routes.forEach(route => { if (route.resourceIds && route.resourceIds.length > 0) route.resourceIds.forEach(resourceId => { if (!resourceMap.has(resourceId)) resourceMap.set(resourceId, []); resourceMap.get(resourceId).push(route); }); });
+            if (resourceMap.size === 0) { resourcesContent.innerHTML = '<div class="no-resources">🔍 Aucune ressource partagée</div>'; return; }
+            let html = '';
+            resourceMap.forEach((routes, resourceId) => { html += generateResourceTimeline(resourceId, routes); });
+            resourcesContent.innerHTML = html;
+        }
+
+        function generateResourceTimeline(resourceId, routes) {
+            const sortedRoutes = routes.sort((a, b) => new Date(a.start.start) - new Date(b.start.start));
+            let minTime = Infinity, maxTime = -Infinity;
+            sortedRoutes.forEach(route => { minTime = Math.min(minTime, new Date(route.start.start).getTime()); maxTime = Math.max(maxTime, new Date(route.end.end).getTime()); });
+            const timeRange = maxTime - minTime;
+            let vehicleBars = '';
+            const colors = ['#667eea', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899'];
+            sortedRoutes.forEach((route, index) => {
+                const startTime = new Date(route.start.start).getTime(), endTime = new Date(route.end.end).getTime();
+                const leftPercent = ((startTime - minTime) / timeRange) * 100, widthPercent = ((endTime - startTime) / timeRange) * 100;
+                const color = colors[index % colors.length], duration = ((endTime - startTime) / (1000 * 60 * 60)).toFixed(1);
+                vehicleBars += `<div class="vehicle-row"><div class="vehicle-label">🚛 ${route.vehicleId}</div><div class="route-bar" style="left: ${leftPercent}%; width: ${widthPercent}%; background: linear-gradient(135deg, ${color} 0%, ${adjustColor(color, -20)} 100%);"><div class="route-bar-content"><span class="route-time">${formatTime(route.start.start)} → ${formatTime(route.end.end)}</span><span class="route-duration">⏱ ${duration}h</span></div></div></div>`;
+            });
+            const axisLabels = generateTimeAxisLabels(minTime, maxTime);
+            const totalDuration = sortedRoutes.reduce((sum, route) => sum + (new Date(route.end.end) - new Date(route.start.start)), 0) / (1000 * 60 * 60);
+            return `<div class="resource-block"><div class="resource-header"><div class="resource-title">🔧 Ressource: ${resourceId}</div><div class="resource-stats"><span><strong>Véhicules:</strong> ${routes.length}</span><span><strong>Durée totale:</strong> ${totalDuration.toFixed(1)}h</span></div></div><div class="timeline-container"><div class="timeline"><div class="timeline-axis">${axisLabels}</div><div style="margin-left: 180px;">${vehicleBars}</div></div></div></div>`;
+        }
+
+        function generateTimeAxisLabels(minTime, maxTime) { const timeRange = maxTime - minTime; let labels = ''; for (let i = 0; i <= 10; i++) { const position = (i / 10) * 100, time = minTime + (timeRange * i / 10), timeStr = new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); labels += `<div class="timeline-tick" style="left: ${position}%"></div><div class="timeline-label" style="left: ${position}%">${timeStr}</div>`; } return labels; }
+        function formatTime(isoString) { return new Date(isoString).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); }
+        function adjustColor(color, percent) { const num = parseInt(color.replace('#', ''), 16), amt = Math.round(2.55 * percent), R = (num >> 16) + amt, G = (num >> 8 & 0x00FF) + amt, B = (num & 0x0000FF) + amt; return '#' + (0x1000000 + (R < 255 ? R < 1 ? 0 : R : 255) * 0x10000 + (G < 255 ? G < 1 ? 0 : G : 255) * 0x100 + (B < 255 ? B < 1 ? 0 : B : 255)).toString(16).slice(1); }
+
+        function analyzeStoreVisits() {
+            if (!resultData || !resultData.routes || !inputData || !inputData.locations) { storesContent.innerHTML = '<div class="no-resources">🔍 Données manquantes</div>'; return; }
+            const locationsMap = new Map(); inputData.locations.forEach(loc => locationsMap.set(loc.id, loc));
+            const storeVisits = new Map();
+            resultData.routes.forEach(route => {
+                if (!route.stops) return;
+                route.stops.forEach(stop => {
+                    if (!stop.appointments) return;
+                    stop.appointments.forEach(appointment => {
+                        if (!appointment.tasks) return;
+                        const hasDelivery = appointment.tasks.some(task => task.type === 'DELIVERY' && stop.locationId && !isDepot(stop.locationId));
+                        if (hasDelivery) {
+                            if (!storeVisits.has(stop.locationId)) storeVisits.set(stop.locationId, { locationId: stop.locationId, vehicles: new Set(), location: locationsMap.get(stop.locationId), visits: [] });
+                            const store = storeVisits.get(stop.locationId);
+                            store.vehicles.add(route.vehicleId);
+                            appointment.tasks.forEach(task => { if (task.type === 'DELIVERY') store.visits.push({ vehicleId: route.vehicleId, startTime: appointment.start, endTime: appointment.end, taskStart: task.start }); });
+                        }
+                    });
+                });
+            });
+            if (storeVisits.size === 0) { storesContent.innerHTML = '<div class="no-resources">🔍 Aucun magasin trouvé</div>'; return; }
+            storeVisitsData = storeVisits;
+            const sortedStores = Array.from(storeVisits.values()).map(store => ({ ...store, count: store.vehicles.size })).sort((a, b) => b.count - a.count);
+            let html = '<div class="stores-grid">';
+            sortedStores.forEach(store => {
+                const location = store.location, locationInfo = location ? `📍 Lat: ${location.latitude.toFixed(4)}, Lon: ${location.longitude.toFixed(4)}` : '📍 Coordonnées non disponibles';
+                const vehiclesHtml = Array.from(store.vehicles).sort().map(v => `<span class="vehicle-tag">🚛 ${v}</span>`).join('');
+                html += `<div class="store-card" onclick="selectStore('${store.locationId}')"><div class="store-card-header"><div class="store-name">🏪 ${store.locationId}</div><div class="store-visits-badge">${store.count}</div></div><div class="store-location">${locationInfo}</div><div style="color: #6b7280; font-size: 0.9em; margin-top: 8px;"><strong>${store.count}</strong> véhicule(s)</div><div class="store-vehicles">${vehiclesHtml}</div></div>`;
+            });
+            html += '</div>';
+            storesContent.innerHTML = html;
+            populateStoreFilter(sortedStores);
+        }
+
+        function selectStore(storeId) { document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active')); document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active')); document.querySelectorAll('.nav-tab')[2].classList.add('active'); document.getElementById('storeDetailsTab').classList.add('active'); storeFilterSelect.value = storeId; displayStoreDetails(storeId); }
+        function populateStoreFilter(stores) { storeFilterSelect.innerHTML = '<option value="">-- Choisir un magasin --</option>'; stores.forEach(store => { const option = document.createElement('option'); option.value = store.locationId; option.textContent = `${store.locationId} (${store.count} véhicules)`; storeFilterSelect.appendChild(option); }); }
+        storeFilterSelect.addEventListener('change', (e) => { if (e.target.value) displayStoreDetails(e.target.value); else storeDetailsContent.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🏪</div><div>Sélectionnez un magasin</div></div>`; });
+
+        function displayStoreDetails(storeId) {
+            const store = storeVisitsData.get(storeId); if (!store) return;
+            const visitCount = store.vehicles.size, overlaps = checkVehicleOverlaps(store.visits), maxSimultaneous = calculateMaxSimultaneousVehicles(store.visits);
+            const hourlyVisits = new Map(); for (let h = 0; h < 24; h++) hourlyVisits.set(h, { hour: h, vehicles: new Set(), visits: [] });
+            store.visits.forEach(visit => { const hour = new Date(visit.taskStart).getHours(); hourlyVisits.get(hour).vehicles.add(visit.vehicleId); hourlyVisits.get(hour).visits.push(visit); });
+            const peakHour = Array.from(hourlyVisits.values()).reduce((max, h) => h.vehicles.size > max.vehicles.size ? h : max);
+            const hoursWithVisits = Array.from(hourlyVisits.values()).filter(h => h.vehicles.size > 0).length;
+            let html = `<div class="store-detail-summary"><div class="summary-item"><h4>Magasin</h4><div class="value" style="font-size: 1.5em;">${storeId}</div></div><div class="summary-item"><h4>Véhicules différents</h4><div class="value">${visitCount}</div></div><div class="summary-item"><h4>Max simultanés</h4><div class="value">${maxSimultaneous}</div></div><div class="summary-item"><h4>Heures actives</h4><div class="value">${hoursWithVisits}</div></div><div class="summary-item"><h4>Heure de pointe</h4><div class="value">${peakHour.hour}h (${peakHour.vehicles.size})</div></div></div>`;
+            if (overlaps.length > 0) { html += `<div class="overlap-warning"><span>⚠️</span> <strong>${overlaps.length} situation(s) avec 3+ véhicules simultanés</strong><div class="overlap-details">`; overlaps.forEach(overlap => { const timeStr = overlap.time.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); html += `<div style="margin-bottom: 12px; padding: 10px; background: white; border-radius: 6px;"><div style="font-weight: 700; color: #991b1b;">⏰ ${timeStr} - ${overlap.vehicleCount} véhicules</div><div style="color: #6b7280;">🚛 ${overlap.vehicles.join(', ')}</div></div>`; }); html += `</div></div>`; }
+            html += '<div class="hourly-grid">';
+            Array.from(hourlyVisits.values()).forEach(hourData => {
+                const hasVisits = hourData.vehicles.size > 0; let visitsHtml = '';
+                if (hasVisits) { visitsHtml = '<div style="margin-top: 10px;">'; const vehicleVisits = new Map(); hourData.visits.forEach(visit => { if (!vehicleVisits.has(visit.vehicleId)) vehicleVisits.set(visit.vehicleId, []); vehicleVisits.get(visit.vehicleId).push(visit); }); vehicleVisits.forEach((visits, vehicleId) => { const time = new Date(visits[0].taskStart).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); visitsHtml += `<div class="visit-detail"><span class="visit-time">⏰ ${time}</span><span class="visit-vehicle">🚛 ${vehicleId}${visits.length > 1 ? ` (${visits.length} orders)` : ''}</span></div>`; }); visitsHtml += '</div>'; }
+                html += `<div class="${hasVisits ? 'hour-card has-visits' : 'hour-card'}"><div class="hour-label">${hourData.hour}h - ${hourData.hour + 1}h</div><div class="hour-visits">${hourData.vehicles.size}</div><div class="hour-vehicles">${hasVisits ? hourData.vehicles.size + ' véhicule(s)' : 'Aucune visite'}</div>${visitsHtml}</div>`;
+            });
+            html += '</div>';
+            storeDetailsContent.innerHTML = html;
+        }
+
+        function checkVehicleOverlaps(visits) { const events = []; visits.forEach(visit => { events.push({ time: new Date(visit.startTime).getTime(), type: 'arrival', vehicleId: visit.vehicleId, visit }); events.push({ time: new Date(visit.endTime).getTime(), type: 'departure', vehicleId: visit.vehicleId, visit }); }); events.sort((a, b) => a.time !== b.time ? a.time - b.time : (a.type === 'departure' ? -1 : 1)); const presentVehicles = new Set(), vehicleVisits = new Map(), overlaps = []; events.forEach(event => { if (event.type === 'arrival') { presentVehicles.add(event.vehicleId); vehicleVisits.set(event.vehicleId, event.visit); if (presentVehicles.size >= 3) overlaps.push({ time: new Date(event.time), vehicleCount: presentVehicles.size, vehicles: [...presentVehicles] }); } else { presentVehicles.delete(event.vehicleId); vehicleVisits.delete(event.vehicleId); } }); const merged = []; let last = null; overlaps.forEach(o => { if (!last || !(last.vehicles.length === o.vehicles.length && last.vehicles.every(v => o.vehicles.includes(v)))) { if (last) merged.push(last); last = o; } }); if (last) merged.push(last); return merged; }
+        function calculateMaxSimultaneousVehicles(visits) { const events = []; visits.forEach(visit => { events.push({ time: new Date(visit.startTime).getTime(), type: 'arrival', vehicleId: visit.vehicleId }); events.push({ time: new Date(visit.endTime).getTime(), type: 'departure', vehicleId: visit.vehicleId }); }); events.sort((a, b) => a.time !== b.time ? a.time - b.time : (a.type === 'departure' ? -1 : 1)); const present = new Set(); let max = 0; events.forEach(e => { if (e.type === 'arrival') { present.add(e.vehicleId); max = Math.max(max, present.size); } else present.delete(e.vehicleId); }); return max; }
+
+        let routesAnalysisData = [], allDepots = new Set(), allTempCategories = new Set(), orderCategoriesMap = new Map();
+
+        function buildOrderCategoriesMap() {
+            orderCategoriesMap.clear(); allTempCategories.clear();
+            if (!inputData || !inputData.orders) return;
+            const processOrder = (order) => {
+                if (order.id && order.properties && order.properties.categories) {
+                    orderCategoriesMap.set(order.id, order.properties.categories);
+                    order.properties.categories.forEach(cat => {
+                        const catUpper = cat.toUpperCase();
+                        if (catUpper.includes('PROMO') || catUpper.includes('PGC') || catUpper.includes('FRAIS') || catUpper.includes('SURG')) {
+                            allTempCategories.add(cat);
+                        }
+                    });
+                }
+            };
+            if (inputData.orders.deliveries) inputData.orders.deliveries.forEach(processOrder);
+            if (inputData.orders.pickups) inputData.orders.pickups.forEach(processOrder);
+            if (inputData.orders.pickupDeliveries) inputData.orders.pickupDeliveries.forEach(processOrder);
+        }
+
+        function analyzeRoutes() {
+            if (!resultData || !resultData.routes) return;
+            buildOrderCategoriesMap(); allDepots.clear();
+            const ordersMap = new Map();
+            if (inputData && inputData.orders) {
+                if (inputData.orders.deliveries) inputData.orders.deliveries.forEach(order => { ordersMap.set(order.id, getOrderPallets(order)); });
+                if (inputData.orders.pickups) inputData.orders.pickups.forEach(order => { ordersMap.set(order.id, getOrderPallets(order)); });
+                if (inputData.orders.pickupDeliveries) inputData.orders.pickupDeliveries.forEach(order => { ordersMap.set(order.id, getOrderPallets(order)); });
+            }
+            routesAnalysisData = resultData.routes.map(route => { const analysis = analyzeRouteForTours(route, ordersMap); if (analysis.allRouteDepots) analysis.allRouteDepots.forEach(d => allDepots.add(d)); return { vehicleId: route.vehicleId, ...analysis }; }).sort((a, b) => b.tours - a.tours);
+            depotFilterSelect.innerHTML = '<option value="">Tous</option>'; Array.from(allDepots).sort().forEach(depot => { const option = document.createElement('option'); option.value = depot; option.textContent = depot; depotFilterSelect.appendChild(option); });
+            tempFilterSelect.innerHTML = '<option value="">Toutes</option>'; Array.from(allTempCategories).sort().forEach(cat => { const option = document.createElement('option'); option.value = cat; option.textContent = cat; tempFilterSelect.appendChild(option); });
+            updateRoutesList();
+        }
+
+        function updateRoutesList() {
+            const depotFilter = depotFilterSelect.value, tempFilter = tempFilterSelect.value;
+            let filtered = routesAnalysisData;
+            if (depotFilter) filtered = filtered.filter(r => r.allRouteDepots && r.allRouteDepots.has(depotFilter));
+            if (tempFilter) filtered = filtered.filter(r => r.allCategories && r.allCategories.has(tempFilter));
+            document.getElementById('filteredCount').textContent = `${filtered.length} / ${routesAnalysisData.length} véhicules`;
+            routeFilterSelect.innerHTML = '<option value="">-- Choisir un véhicule --</option>';
+            filtered.forEach((r) => { const originalIdx = routesAnalysisData.indexOf(r); const option = document.createElement('option'); option.value = originalIdx; option.textContent = `${r.vehicleId} (${r.tours} tour(s), ${r.totalDeliveryPallets} livr.${r.totalPickupPallets > 0 ? ', ' + r.totalPickupPallets + ' pick.' : ''}) - Dépôt: ${r.startDepot || '?'}`; routeFilterSelect.appendChild(option); });
+            routesContent.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🚛</div><div>Sélectionnez un véhicule pour voir le détail de sa route</div></div>`;
+        }
+
+        depotFilterSelect.addEventListener('change', updateRoutesList);
+        tempFilterSelect.addEventListener('change', updateRoutesList);
+
+        function analyzeRouteForTours(route, ordersMap) {
+            const stops = route.stops || [];
+            let tours = 0, totalDeliveryPallets = 0, totalPickupPallets = 0, isInTour = false, currentTourDeliveryPallets = 0, currentTourPickupPallets = 0, currentTourHasDeliveries = false, previousWasDepot = false, tourDetails = [], currentTourStops = [], startDepot = null, allCategories = new Set(), allRouteDepots = new Set();
+            stops.forEach((stop, stopIndex) => {
+                const locationId = stop.locationId || '';
+                // Collecter tous les dépôts traversés (avant le return)
+                if (isDepot(locationId) || isDepotStart(locationId)) { 
+                    const baseDepot = locationId.replace(/_.*$/, '');
+                    allRouteDepots.add(baseDepot); 
+                }
+                if (isDepotStart(locationId)) return;
+                if (!startDepot && isDepot(locationId)) startDepot = locationId;
+                let deliveriesAfterThisStop = 0;
+                for (let i = stopIndex + 1; i < stops.length; i++) { const fs = stops[i]; if (fs.appointments) fs.appointments.forEach(a => { if (a.tasks) a.tasks.forEach(t => { if (t.type === 'DELIVERY') deliveriesAfterThisStop++; }); }); }
+                const currentIsDepot = isDepot(locationId);
+                let stopDeliveryPallets = 0, stopDeliveries = 0, stopPickupPallets = 0, stopPickups = 0, stopCategories = new Set();
+                let arrivalTime = stop.arrival || null;
+                let departureTime = stop.departure || null;
+                if (!arrivalTime && stop.appointments && stop.appointments.length > 0) { arrivalTime = stop.appointments[0].start; }
+                if (!departureTime && stop.appointments && stop.appointments.length > 0) { departureTime = stop.appointments[stop.appointments.length - 1].end; }
+                if (stop.appointments) stop.appointments.forEach(a => { if (a.tasks) a.tasks.forEach(t => { if (t.type === 'DELIVERY' && t.orderId) { stopDeliveries++; if (!currentIsDepot) { stopDeliveryPallets += ordersMap.get(t.orderId) || 0; const cats = orderCategoriesMap.get(t.orderId); if (cats) cats.forEach(c => { stopCategories.add(c); allCategories.add(c); }); } } else if (t.type === 'PICKUP' && t.orderId) { stopPickups++; if (currentIsDepot) { stopPickupPallets += ordersMap.get(t.orderId) || 0; } } }); });
+                const stopInfo = { locationId, isDepot: currentIsDepot, deliveries: stopDeliveries, deliveryPallets: stopDeliveryPallets, pickups: stopPickups, pickupPallets: stopPickupPallets, deliveriesAfter: deliveriesAfterThisStop, action: '', arrivalTime, departureTime, categories: Array.from(stopCategories) };
+                if (currentIsDepot && deliveriesAfterThisStop > 0) {
+                    if (!previousWasDepot) { if (isInTour && currentTourHasDeliveries) { tourDetails.push({ tourNumber: tours + 1, deliveryPallets: currentTourDeliveryPallets, pickupPallets: currentTourPickupPallets, stops: [...currentTourStops] }); totalDeliveryPallets += currentTourDeliveryPallets; totalPickupPallets += currentTourPickupPallets; tours++; stopInfo.action = 'FIN TOUR ' + tours + ' + DEBUT TOUR ' + (tours + 1); } else { stopInfo.action = 'DEBUT TOUR ' + (tours + 1); } isInTour = true; currentTourDeliveryPallets = 0; currentTourPickupPallets = 0; currentTourHasDeliveries = false; currentTourStops = [stopInfo]; } else { stopInfo.action = '(dépôt consécutif)'; currentTourStops.push(stopInfo); }
+                } else if (!isInTour && deliveriesAfterThisStop > 0 && !currentIsDepot) { isInTour = true; currentTourDeliveryPallets = 0; currentTourPickupPallets = 0; currentTourHasDeliveries = false; stopInfo.action = 'DEBUT TOUR ' + (tours + 1); currentTourStops = [stopInfo]; } else if (isInTour) { currentTourStops.push(stopInfo); }
+                if (isInTour && stopDeliveries > 0) { currentTourDeliveryPallets += stopDeliveryPallets; currentTourHasDeliveries = true; }
+                if (isInTour && stopPickups > 0) { currentTourPickupPallets += stopPickupPallets; }
+                if (isInTour && deliveriesAfterThisStop === 0) { if (currentTourHasDeliveries) { tourDetails.push({ tourNumber: tours + 1, deliveryPallets: currentTourDeliveryPallets, pickupPallets: currentTourPickupPallets, stops: [...currentTourStops] }); totalDeliveryPallets += currentTourDeliveryPallets; totalPickupPallets += currentTourPickupPallets; tours++; stopInfo.action += (stopInfo.action ? ' + ' : '') + 'FIN TOUR ' + tours; } isInTour = false; currentTourDeliveryPallets = 0; currentTourPickupPallets = 0; currentTourHasDeliveries = false; currentTourStops = []; }
+                previousWasDepot = currentIsDepot;
+            });
+            return { tours, totalDeliveryPallets, totalPickupPallets, tourDetails, stops: stops.length, startDepot, allRouteDepots, allCategories };
+        }
+
+        routeFilterSelect.addEventListener('change', (e) => { if (e.target.value !== '') displayRouteDetail(parseInt(e.target.value)); else routesContent.innerHTML = `<div class="empty-state"><div class="empty-state-icon">🚛</div><div>Sélectionnez un véhicule</div></div>`; });
+
+        function displayRouteDetail(idx) {
+            const data = routesAnalysisData[idx]; if (!data) return;
+            const categoriesList = data.allCategories ? Array.from(data.allCategories).sort().join(', ') : '-';
+            let html = `<div class="store-detail-summary"><div class="summary-item"><h4>Véhicule</h4><div class="value" style="font-size: 1em;">${data.vehicleId}</div></div><div class="summary-item"><h4>Dépôt départ</h4><div class="value" style="font-size: 1em;">${data.startDepot || '?'}</div></div><div class="summary-item"><h4>Tours</h4><div class="value">${data.tours}</div></div><div class="summary-item"><h4>Pal. livrées</h4><div class="value">${data.totalDeliveryPallets}</div></div>${data.totalPickupPallets > 0 ? `<div class="summary-item"><h4>Pal. enlevées</h4><div class="value">${data.totalPickupPallets}</div></div>` : ''}<div class="summary-item"><h4>Stops</h4><div class="value">${data.stops}</div></div></div><div style="background: #f0f9ff; border: 2px solid #0ea5e9; border-radius: 8px; padding: 12px; margin-bottom: 20px;"><strong style="color: #0369a1;">📦 Catégories livrées :</strong> <span style="color: #0c4a6e;">${categoriesList}</span></div>`;
+            data.tourDetails.forEach(tour => {
+                html += `<div class="resource-block"><div class="resource-header"><div class="resource-title">Tour ${tour.tourNumber}</div><div class="resource-stats"><span><strong>Pal. livrées:</strong> ${tour.deliveryPallets}</span>${tour.pickupPallets > 0 ? `<span><strong>Pal. enlevées:</strong> ${tour.pickupPallets}</span>` : ''}<span><strong>Stops:</strong> ${tour.stops.length}</span></div></div><table style="width: 100%; border-collapse: collapse; font-size: 0.85em;"><thead><tr style="background: #f3f4f6;"><th style="padding: 8px; text-align: left; border-bottom: 2px solid #667eea;">Location</th><th style="padding: 8px; text-align: center; border-bottom: 2px solid #667eea;">Dépôt?</th><th style="padding: 8px; text-align: center; border-bottom: 2px solid #667eea;">Arrivée</th><th style="padding: 8px; text-align: center; border-bottom: 2px solid #667eea;">Départ</th><th style="padding: 8px; text-align: center; border-bottom: 2px solid #667eea;">Livr.</th><th style="padding: 8px; text-align: center; border-bottom: 2px solid #667eea;">Pal.↓</th><th style="padding: 8px; text-align: center; border-bottom: 2px solid #667eea;">Pick.</th><th style="padding: 8px; text-align: center; border-bottom: 2px solid #667eea;">Pal.↑</th><th style="padding: 8px; text-align: left; border-bottom: 2px solid #667eea;">📦 Catégories</th><th style="padding: 8px; text-align: left; border-bottom: 2px solid #667eea;">Action</th></tr></thead><tbody>`;
+                tour.stops.forEach(stop => {
+                    const bgColor = stop.isDepot ? '#fef3c7' : (stop.deliveries > 0 ? '#ecfdf5' : (stop.pickups > 0 ? '#fef3c7' : '#fff'));
+                    const arrivalStr = stop.arrivalTime ? formatTime(stop.arrivalTime) : '-';
+                    const departureStr = stop.departureTime ? formatTime(stop.departureTime) : '-';
+                    const categoriesStr = stop.categories && stop.categories.length > 0 ? stop.categories.join(', ') : '-';
+                    html += `<tr style="background: ${bgColor};"><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; font-weight: 600;">${stop.locationId}</td><td style="padding: 8px; text-align: center; border-bottom: 1px solid #e5e7eb;">${stop.isDepot ? '🏭' : ''}</td><td style="padding: 8px; text-align: center; border-bottom: 1px solid #e5e7eb; color: #059669; font-weight: 500;">${arrivalStr}</td><td style="padding: 8px; text-align: center; border-bottom: 1px solid #e5e7eb; color: #dc2626; font-weight: 500;">${departureStr}</td><td style="padding: 8px; text-align: center; border-bottom: 1px solid #e5e7eb;">${stop.deliveries || ''}</td><td style="padding: 8px; text-align: center; border-bottom: 1px solid #e5e7eb; color: #059669; font-weight: 600;">${stop.deliveryPallets || ''}</td><td style="padding: 8px; text-align: center; border-bottom: 1px solid #e5e7eb;">${stop.pickups || ''}</td><td style="padding: 8px; text-align: center; border-bottom: 1px solid #e5e7eb; color: #f59e0b; font-weight: 600;">${stop.pickupPallets || ''}</td><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; font-size: 0.9em; color: #6b7280;">${categoriesStr}</td><td style="padding: 8px; border-bottom: 1px solid #e5e7eb; color: #667eea; font-weight: 600;">${stop.action}</td></tr>`;
+                });
+                html += `</tbody></table></div>`;
+            });
+            routesContent.innerHTML = html;
+        }
+    </script>
+</body>
+</html>
